@@ -1,0 +1,35 @@
+# docker/redis/docker-compose.yml
+# Redis 单机模式（基础 + 特色用法）
+# 启动：docker compose up -d
+# 停止：docker compose down
+# 数据持久化在 ./data 目录
+
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: lihong-redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --requirepass ""
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  redis_data:

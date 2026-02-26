@@ -1,0 +1,15 @@
+postgresql:
+  host: localhost
+  port: 5432
+  database: lihong_demo
+  user: lihong
+  password: lihong123
+  # 连接池
+  min_connections: 2
+  max_connections: 20
+  connect_timeout: 5
+  # 主从（高可用）
+  replica:
+    enabled: false
+    host: localhost
+    port: 5433

@@ -1,0 +1,22 @@
+# docker/postgresql/docker-compose.yml  PostgreSQL 单节点
+version: "3.9"
+services:
+  postgresql:
+    image: postgres:16-alpine
+    container_name: lihong-postgresql
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: lihong
+      POSTGRES_PASSWORD: lihong123
+      POSTGRES_DB: lihong_demo
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lihong -d lihong_demo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  pg_data:

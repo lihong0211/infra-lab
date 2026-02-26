@@ -1,0 +1,51 @@
+# docker/mysql/docker-compose-replication.yml  MySQL 主从复制（高可用）
+# 初始化从库：
+#   docker exec lihong-mysql-slave mysql -u root -proot123 -e \
+#     "CHANGE REPLICATION SOURCE TO SOURCE_HOST='mysql-master',SOURCE_USER='repl',SOURCE_PASSWORD='repl123',SOURCE_AUTO_POSITION=1; START REPLICA;"
+# 故障注入：docker stop lihong-mysql-master -> 手动切换从库
+version: "3.9"
+services:
+  mysql-master:
+    image: mysql:8.0
+    container_name: lihong-mysql-master
+    ports: ["3306:3306"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: lihong_demo
+      MYSQL_USER: lihong
+      MYSQL_PASSWORD: lihong123
+    command: >
+      --server-id=1 --log-bin=mysql-bin --binlog-format=ROW
+      --gtid-mode=ON --enforce-gtid-consistency=ON
+      --character-set-server=utf8mb4
+    volumes:
+      - mysql_master_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mysql-slave:
+    image: mysql:8.0
+    container_name: lihong-mysql-slave
+    ports: ["3307:3306"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: lihong_demo
+      MYSQL_USER: lihong
+      MYSQL_PASSWORD: lihong123
+    command: >
+      --server-id=2 --relay-log=relay-bin --read-only=1
+      --gtid-mode=ON --enforce-gtid-consistency=ON
+      --character-set-server=utf8mb4
+    volumes:
+      - mysql_slave_data:/var/lib/mysql
+    depends_on:
+      mysql-master:
+        condition: service_healthy
+
+volumes:
+  mysql_master_data:
+  mysql_slave_data:

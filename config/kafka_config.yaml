@@ -1,0 +1,36 @@
+kafka:
+  # 单节点配置（本地开发）
+  bootstrap_servers:
+    - "localhost:9092"
+  # 生产者配置
+  producer:
+    acks: "all"                # 等待所有副本确认（最高可靠性）
+    retries: 3
+    batch_size: 16384          # 批量发送大小（bytes）
+    linger_ms: 10              # 等待批量时间（ms）
+    buffer_memory: 33554432    # 缓冲区内存（32MB）
+    compression_type: "gzip"   # 压缩类型：none, gzip, snappy, lz4, zstd
+    max_block_ms: 60000
+  # 消费者配置
+  consumer:
+    group_id: "lihong-demo-group"
+    auto_offset_reset: "earliest"   # earliest 从头消费，latest 从最新
+    enable_auto_commit: true
+    auto_commit_interval_ms: 1000
+    max_poll_records: 500
+    session_timeout_ms: 30000
+    heartbeat_interval_ms: 3000
+  # 主题默认配置
+  topic_defaults:
+    num_partitions: 3
+    replication_factor: 1      # 单机为1，高可用集群建议3
+
+  # 集群配置（高可用）
+  cluster:
+    enabled: false
+    bootstrap_servers:
+      - "localhost:9092"
+      - "localhost:9093"
+      - "localhost:9094"
+    replication_factor: 3
+    min_insync_replicas: 2

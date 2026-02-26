@@ -1,0 +1,122 @@
+# docker/redis/docker-compose-ha.yml
+# Redis 哨兵高可用模式（1 主 + 2 从 + 3 哨兵）
+# 启动：docker compose -f docker-compose-ha.yml up -d
+# 停止：docker compose -f docker-compose-ha.yml down -v
+#
+# 架构：
+#   redis-master  :6379  主节点
+#   redis-replica1:6380  从节点1
+#   redis-replica2:6381  从节点2
+#   sentinel1     :26379 哨兵1
+#   sentinel2     :26380 哨兵2
+#   sentinel3     :26381 哨兵3
+#
+# 压测验证：
+#   1. 启动后连接哨兵：redis-cli -p 26379 sentinel masters
+#   2. 模拟主节点故障：docker stop lihong-redis-master
+#   3. 观察哨兵选出新主：redis-cli -p 26379 sentinel get-master-addr-by-name mymaster
+#   4. 记录故障到恢复的时间（故障恢复时间指标）
+
+version: "3.9"
+
+x-redis-common: &redis-common
+  image: redis:7.2-alpine
+  restart: unless-stopped
+
+services:
+  redis-master:
+    <<: *redis-common
+    container_name: lihong-redis-master
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_master_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-replica1:
+    <<: *redis-common
+    container_name: lihong-redis-replica1
+    ports:
+      - "6380:6379"
+    command: redis-server --replicaof redis-master 6379 --appendonly yes
+    volumes:
+      - redis_replica1_data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  redis-replica2:
+    <<: *redis-common
+    container_name: lihong-redis-replica2
+    ports:
+      - "6381:6379"
+    command: redis-server --replicaof redis-master 6379 --appendonly yes
+    volumes:
+      - redis_replica2_data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  sentinel1:
+    <<: *redis-common
+    container_name: lihong-sentinel1
+    ports:
+      - "26379:26379"
+    command: >
+      sh -c "
+        echo 'port 26379' > /tmp/sentinel.conf &&
+        echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+        echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+        echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+        echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+        redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  sentinel2:
+    <<: *redis-common
+    container_name: lihong-sentinel2
+    ports:
+      - "26380:26379"
+    command: >
+      sh -c "
+        echo 'port 26379' > /tmp/sentinel.conf &&
+        echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+        echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+        echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+        echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+        redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  sentinel3:
+    <<: *redis-common
+    container_name: lihong-sentinel3
+    ports:
+      - "26381:26379"
+    command: >
+      sh -c "
+        echo 'port 26379' > /tmp/sentinel.conf &&
+        echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+        echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+        echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+        echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+        redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+volumes:
+  redis_master_data:
+  redis_replica1_data:
+  redis_replica2_data:

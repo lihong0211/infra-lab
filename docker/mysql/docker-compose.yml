@@ -1,0 +1,25 @@
+# docker/mysql/docker-compose.yml  MySQL 单节点
+version: "3.9"
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: lihong-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: lihong_demo
+      MYSQL_USER: lihong
+      MYSQL_PASSWORD: lihong123
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "lihong", "-plihong123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+volumes:
+  mysql_data:

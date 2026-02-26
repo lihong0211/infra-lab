@@ -1,0 +1,17 @@
+rocketmq:
+  # Proxy/NameServer 地址（RocketMQ 5.x gRPC Proxy）
+  endpoints: "localhost:8081"
+  # 命名空间（多租户隔离）
+  namespace: "lihong"
+  # 生产者
+  producer:
+    send_timeout_ms: 3000
+    max_attempts: 3
+  # 消费者
+  consumer:
+    group: "lihong-demo-group"
+    await_duration_s: 5
+  # 集群（高可用）
+  cluster:
+    enabled: false
+    endpoints: "localhost:8081,localhost:8082"

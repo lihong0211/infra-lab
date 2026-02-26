@@ -1,0 +1,51 @@
+# docker/postgresql/docker-compose-replication.yml  PG 主从流复制（高可用）
+# 初始化后需配置从库 recovery.conf 指向主库（详见 README）
+# 故障注入：docker stop lihong-pg-primary -> 手动提升从库
+version: "3.9"
+services:
+  pg-primary:
+    image: postgres:16-alpine
+    container_name: lihong-pg-primary
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: lihong
+      POSTGRES_PASSWORD: lihong123
+      POSTGRES_DB: lihong_demo
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: repl123
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=3
+      -c wal_keep_size=64
+      -c hot_standby=on
+    volumes: [pg_primary_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lihong"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pg-standby:
+    image: postgres:16-alpine
+    container_name: lihong-pg-standby
+    ports: ["5433:5432"]
+    environment:
+      POSTGRES_USER: lihong
+      POSTGRES_PASSWORD: lihong123
+      PGUSER: lihong
+      PGPASSWORD: lihong123
+    command: >
+      sh -c "
+        until pg_isready -h pg-primary -U lihong; do sleep 2; done &&
+        PGPASSWORD=repl123 pg_basebackup -h pg-primary -U replicator -D /var/lib/postgresql/data -Fp -Xs -P -R &&
+        postgres
+      "
+    volumes: [pg_standby_data:/var/lib/postgresql/data]
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+
+volumes:
+  pg_primary_data:
+  pg_standby_data:

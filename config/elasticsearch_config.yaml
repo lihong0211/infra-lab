@@ -1,0 +1,26 @@
+elasticsearch:
+  # 单节点配置（本地开发）
+  hosts:
+    - "http://localhost:9200"
+  # 认证（生产环境启用）
+  username: ""
+  password: ""
+  # 连接参数
+  request_timeout: 30
+  max_retries: 3
+  retry_on_timeout: true
+  # 连接池
+  connections_per_node: 10
+  # 索引前缀（区分环境）
+  index_prefix: "lihong"
+
+  # 集群配置（高可用，需多节点）
+  cluster:
+    enabled: false
+    hosts:
+      - "http://localhost:9200"
+      - "http://localhost:9201"
+      - "http://localhost:9202"
+    sniff_on_start: true
+    sniff_on_node_failure: true
+    min_delay_between_sniffing: 10

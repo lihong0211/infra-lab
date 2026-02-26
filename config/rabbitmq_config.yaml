@@ -1,0 +1,23 @@
+rabbitmq:
+  host: localhost
+  port: 5672
+  virtual_host: "/"
+  username: guest
+  password: guest
+  # 连接参数
+  heartbeat: 60
+  connection_attempts: 3
+  retry_delay: 2
+  socket_timeout: 5
+  # 管理 API
+  management_port: 15672
+  # 集群（高可用）
+  cluster:
+    enabled: false
+    hosts:
+      - host: localhost
+        port: 5672
+      - host: localhost
+        port: 5673
+      - host: localhost
+        port: 5674

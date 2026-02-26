@@ -1,0 +1,75 @@
+# docker/rocketmq/docker-compose-cluster.yml
+# RocketMQ DLedger 集群（2 NameServer + 3 Broker DLedger 主从自动切换）
+# 启动：docker compose -f docker-compose-cluster.yml up -d
+# 故障注入：docker stop lihong-rocketmq-broker-0 -> 观察 DLedger 选举新主
+version: "3.9"
+services:
+  namesrv-1:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-namesrv-1
+    ports: ["9876:9876"]
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    restart: unless-stopped
+
+  namesrv-2:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-namesrv-2
+    ports: ["9877:9876"]
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    restart: unless-stopped
+
+  broker-0:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-broker-0
+    ports: ["10911:10911", "10909:10909"]
+    command: >
+      sh mqbroker
+      -n namesrv-1:9876;namesrv-2:9876
+      --enable-proxy
+      -c /home/rocketmq/conf/broker.conf
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+      BROKER_CONFIG: |
+        brokerClusterName=lihong-cluster
+        brokerName=broker-group-a
+        brokerId=0
+        enableDLegerCommitLog=true
+        dLegerGroup=broker-group-a
+        dLegerPeers=n0-broker-0:40911;n1-broker-1:40911;n2-broker-2:40911
+        dLegerSelfId=n0
+        autoCreateTopicEnable=true
+    restart: unless-stopped
+
+  broker-1:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-broker-1
+    ports: ["10921:10911", "10919:10909"]
+    command: >
+      sh mqbroker
+      -n namesrv-1:9876;namesrv-2:9876
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    restart: unless-stopped
+
+  broker-2:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-broker-2
+    ports: ["10931:10911", "10929:10909"]
+    command: >
+      sh mqbroker
+      -n namesrv-1:9876;namesrv-2:9876
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    restart: unless-stopped
+
+  dashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    container_name: lihong-rocketmq-dashboard-cluster
+    ports: ["8080:8080"]
+    environment:
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=namesrv-1:9876;namesrv-2:9876"
+    restart: unless-stopped

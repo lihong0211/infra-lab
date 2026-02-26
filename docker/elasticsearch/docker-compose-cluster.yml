@@ -1,0 +1,109 @@
+# docker/elasticsearch/docker-compose-cluster.yml
+# Elasticsearch 三节点集群（高可用）
+# 启动：docker compose -f docker-compose-cluster.yml up -d
+# 停止：docker compose -f docker-compose-cluster.yml down -v
+#
+# 架构：
+#   es-node1 :9200 (master + data)
+#   es-node2 :9201 (master + data)
+#   es-node3 :9202 (data)
+#
+# 压测验证：
+#   1. 检查集群健康：curl http://localhost:9200/_cluster/health?pretty
+#   2. 查看节点信息：curl http://localhost:9200/_cat/nodes?v
+#   3. 查看分片分配：curl http://localhost:9200/_cat/shards?v
+#   4. 模拟节点故障：docker stop lihong-es-node3
+#   5. 观察集群状态变化（yellow → 副本无法分配），恢复后回到 green
+
+version: "3.9"
+
+x-es-common: &es-common
+  image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+  environment:
+    - cluster.name=lihong-cluster
+    - xpack.security.enabled=false
+    - xpack.security.http.ssl.enabled=false
+    - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    - discovery.seed_hosts=es-node1,es-node2,es-node3
+    - cluster.initial_master_nodes=es-node1,es-node2
+  ulimits:
+    memlock:
+      soft: -1
+      hard: -1
+  restart: unless-stopped
+
+services:
+  es-node1:
+    <<: *es-common
+    container_name: lihong-es-node1
+    environment:
+      - cluster.name=lihong-cluster
+      - node.name=es-node1
+      - node.roles=master,data
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - discovery.seed_hosts=es-node1,es-node2,es-node3
+      - cluster.initial_master_nodes=es-node1,es-node2
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_node1_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE 'green|yellow'"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 40s
+
+  es-node2:
+    <<: *es-common
+    container_name: lihong-es-node2
+    environment:
+      - cluster.name=lihong-cluster
+      - node.name=es-node2
+      - node.roles=master,data
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - discovery.seed_hosts=es-node1,es-node2,es-node3
+      - cluster.initial_master_nodes=es-node1,es-node2
+    ports:
+      - "9201:9200"
+    volumes:
+      - es_node2_data:/usr/share/elasticsearch/data
+
+  es-node3:
+    <<: *es-common
+    container_name: lihong-es-node3
+    environment:
+      - cluster.name=lihong-cluster
+      - node.name=es-node3
+      - node.roles=data
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - discovery.seed_hosts=es-node1,es-node2,es-node3
+      - cluster.initial_master_nodes=es-node1,es-node2
+    ports:
+      - "9202:9200"
+    volumes:
+      - es_node3_data:/usr/share/elasticsearch/data
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.12.0
+    container_name: lihong-kibana-cluster
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://es-node1:9200
+      - xpack.security.enabled=false
+    depends_on:
+      es-node1:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  es_node1_data:
+  es_node2_data:
+  es_node3_data:

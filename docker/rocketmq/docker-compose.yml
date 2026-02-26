@@ -1,0 +1,69 @@
+# docker/rocketmq/docker-compose.yml  RocketMQ 单节点（NameServer + Broker）
+# 启动：docker compose up -d
+# 访问 Dashboard：http://localhost:8080
+version: "3.9"
+services:
+  namesrv:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-namesrv
+    ports:
+      - "9876:9876"
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    volumes:
+      - rocketmq_namesrv_logs:/home/rocketmq/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9876 || exit 0"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  broker:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-broker
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+    command: sh mqbroker -n namesrv:9876 autoCreateTopicEnable=true
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    volumes:
+      - rocketmq_broker_logs:/home/rocketmq/logs
+      - rocketmq_broker_store:/home/rocketmq/store
+    depends_on:
+      namesrv:
+        condition: service_healthy
+    restart: unless-stopped
+
+  proxy:
+    image: apache/rocketmq:5.2.0
+    container_name: lihong-rocketmq-proxy
+    ports:
+      - "8081:8080"  # gRPC Proxy（Python 5.x 客户端连接此端口）
+      - "8082:8082"
+    command: sh mqproxy -n namesrv:9876
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    depends_on:
+      - broker
+    restart: unless-stopped
+
+  dashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    container_name: lihong-rocketmq-dashboard
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=namesrv:9876"
+    depends_on:
+      - namesrv
+    restart: unless-stopped
+
+volumes:
+  rocketmq_namesrv_logs:
+  rocketmq_broker_logs:
+  rocketmq_broker_store:

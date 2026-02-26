@@ -1,0 +1,20 @@
+mongodb:
+  host: localhost
+  port: 27017
+  database: lihong_demo
+  username: ""
+  password: ""
+  auth_source: admin
+  # 连接池
+  max_pool_size: 20
+  min_pool_size: 2
+  connect_timeout_ms: 5000
+  server_selection_timeout_ms: 5000
+  # 副本集（高可用）
+  replica_set:
+    enabled: false
+    name: "rs0"
+    hosts:
+      - "localhost:27017"
+      - "localhost:27018"
+      - "localhost:27019"
